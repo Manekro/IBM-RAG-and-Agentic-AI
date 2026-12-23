@@ -1,39 +1,9 @@
 import gradio as gr
-
-from dotenv import find_dotenv, load_dotenv
-import os
-from ibm_watsonx_ai.metanames import GenTextParamsMetaNames
-from ibm_watsonx_ai.foundation_models import ModelInference
-from ibm_watsonx_ai import Credentials
 from ibm_watsonx_ai.metanames import GenTextParamsMetaNames as GenParams
 from langchain_ibm import WatsonxLLM
+from create_watsonx_llm import create_watsonx_llm
 
-load_dotenv(find_dotenv())
-api_key = os.getenv("WATSONX_APIKEY")
-project_id = os.getenv("WATSONX_PROJECT_ID")
-url = os.getenv("WATSONX_URL")
-
-params = {
-    GenParams.MIN_NEW_TOKENS: 130, # this controls the minimum number of tokens in the generated output
-    GenParams.MAX_NEW_TOKENS: 256,  # this controls the maximum number of tokens in the generated output
-    GenParams.TEMPERATURE: 0.5 # this randomness or creativity of the model's responses
-}
-
-credentials = {
-    "url": url,
-    "api_key": api_key
-}
-
-model_id = "meta-llama/llama-4-maverick-17b-128e-instruct-fp8"
-
-model = ModelInference(
-    model_id=model_id,
-    params=params,
-    credentials=credentials,
-    project_id=project_id
-)
-
-llm = WatsonxLLM(watsonx_model=model)
+llm = create_watsonx_llm(model_id = "meta-llama/llama-4-maverick-17b-128e-instruct-fp8")
 
 # Function to generate a response from the model
 def generate_response(prompt_txt):
