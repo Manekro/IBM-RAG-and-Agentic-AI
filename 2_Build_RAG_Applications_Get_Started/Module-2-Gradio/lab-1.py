@@ -6,7 +6,7 @@ from ibm_watsonx_ai.metanames import GenTextParamsMetaNames
 from ibm_watsonx_ai.foundation_models import ModelInference
 from ibm_watsonx_ai import Credentials
 from ibm_watsonx_ai.metanames import GenTextParamsMetaNames as GenParams
-from ibm_watson_machine_learning.foundation_models.extensions.langchain import WatsonxLLM
+from langchain_ibm import WatsonxLLM
 
 load_dotenv(find_dotenv())
 api_key = os.getenv("WATSONX_APIKEY")
@@ -33,7 +33,7 @@ model = ModelInference(
     project_id=project_id
 )
 
-llm = WatsonxLLM(model = model)
+llm = WatsonxLLM(watsonx_model=model)
 
 # Function to generate a response from the model
 def generate_response(prompt_txt):

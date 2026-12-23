@@ -1,34 +1,32 @@
-import torch
-import requests
-from torchvision import transforms
+import gradio as gr
+from transformers import BlipProcessor, BlipForConditionalGeneration
 
-# Download human-readable labels for ImageNet
-response = requests.get("https://git.io/JJkYN")
-labels = [l.strip() for l in response.text.split("\n") if l.strip()]
+processor = BlipProcessor.from_pretrained("Salesforce/blip-image-captioning-base")
+model = BlipForConditionalGeneration.from_pretrained("Salesforce/blip-image-captioning-base")
 
-# Define image preprocessing (IMPORTANT for ResNet)
-transform = transforms.Compose([ 
-    transforms.Resize(256),
-    transforms.CenterCrop(224),
-    transforms.ToTensor(),
-    transforms.Normalize(
-        [0.485, 0.456, 0.406],
-        [0.229, 0.224, 0.225]
-    )
-])
+def generate_caption(image):
+    # Now directly using the PIL Image object
+    inputs = processor(images=image, return_tensors="pt")
+    outputs = model.generate(**inputs)
+    caption = processor.decode(outputs[0], skip_special_tokens=True)
+    return caption
 
-def predict(inp):
-    # preprocess image
-    inp = transform(inp).unsqueeze(0)
+def caption_image(image):
+    """
+    Takes a PIL Image input and returns a caption.
+    """
+    try:
+        caption = generate_caption(image)
+        return caption
+    except Exception as e:
+        return f"An error occurred: {str(e)}"
 
-    # ensure model runs in inference mode
-    with torch.no_grad():
-        prediction = torch.nn.functional.softmax(model(inp)[0], dim=0)
+iface = gr.Interface(
+    fn=caption_image,
+    inputs=gr.Image(type="pil"),
+    outputs="text",
+    title="Image Captioning with BLIP",
+    description="Upload an image to generate a caption."
+)
 
-    # map predictions to labels
-    confidences = {
-        labels[i]: float(prediction[i])
-        for i in range(len(labels))
-    }
-
-    return confidences
+iface.launch(server_name="127.0.0.1")
