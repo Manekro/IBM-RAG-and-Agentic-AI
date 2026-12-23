@@ -23,6 +23,9 @@ dependencies = [
     "langchain-ibm>=1.1.2",
     # Embeddings
     "sentence-transformers>=6.3.0",
+    "gradio>=6.34.0",
+    "transformers>=5.27.1",
+    "torch>=2.16.0",
 ]
 
 [tool.uv]
