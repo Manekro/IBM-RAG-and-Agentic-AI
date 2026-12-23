@@ -1,14 +1,12 @@
-from ibm_watsonx_ai.foundation_models import ModelInference
-from ibm_watsonx_ai.metanames import GenTextParamsMetaNames as GenParams
-from ibm_watsonx_ai.metanames import EmbedTextParamsMetaNames
-from ibm_watsonx_ai import Credentials
-from langchain_ibm import WatsonxLLM, WatsonxEmbeddings
+import uuid
+
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-from langchain_community.vectorstores import Chroma
+from langchain_chroma import Chroma
 from langchain_community.document_loaders import PyPDFLoader
 from langchain_classic.chains import create_retrieval_chain
 from langchain_classic.chains.combine_documents import create_stuff_documents_chain
 from langchain_core.prompts import ChatPromptTemplate
+from create_watsonx import create_watsonx_llm, create_watsonx_embedding
 
 import gradio as gr
 
@@ -18,3 +16,66 @@ def warn(*args, **kwargs):
 import warnings
 warnings.warn = warn
 warnings.filterwarnings('ignore')
+
+def document_loader(file_path):
+    loader = PyPDFLoader(file_path)
+    loaded_document = loader.load()
+    return loaded_document
+
+def text_splitter(data):
+    text_splitter = RecursiveCharacterTextSplitter(
+        chunk_size=1000,
+        chunk_overlap=50,
+        length_function=len
+    )
+    chunks = text_splitter.split_documents(data)
+    return chunks
+
+def vector_database(chunks):
+    embedding_model = create_watsonx_embedding()
+    # Own collection per upload, so chunks of earlier PDFs don't mix into the answer
+    vectordb = Chroma.from_documents(
+        chunks,
+        embedding_model,
+        collection_name=f"upload_{uuid.uuid4().hex}"
+    )
+    return vectordb
+
+def retriever(file_path):
+    splits = document_loader(file_path)
+    chunks = text_splitter(splits)
+    vectordb = vector_database(chunks)
+    retriever = vectordb.as_retriever()
+    return retriever
+
+def retriever_qa(file_path, query):
+    if not file_path:
+        return "Please upload a PDF file first."
+    if not query or not query.strip():
+        return "Please enter a question."
+
+    llm = create_watsonx_llm()
+    retriever_obj = retriever(file_path)
+    prompt = ChatPromptTemplate.from_template(
+        "Answer the question based only on the following context:\n\n{context}\n\nQuestion: {input}"
+    )
+    combine_docs_chain = create_stuff_documents_chain(llm, prompt)
+    qa = create_retrieval_chain(retriever_obj, combine_docs_chain)
+    response = qa.invoke({"input": query})
+    return response["answer"]
+
+
+
+# Create Gradio interface
+rag_application = gr.Interface(
+    fn=retriever_qa,
+    inputs=[
+        gr.File(label="Upload PDF File", file_count="single", file_types=['.pdf'], type="filepath"),  # Drag and drop file upload
+        gr.Textbox(label="Input Query", lines=2, placeholder="Type your question here...")
+    ],
+    outputs=gr.Textbox(label="Output"),
+    title="RAG Chatbot",
+    description="Upload a PDF document and ask any question. The chatbot will try to answer using the provided document."
+)
+
+rag_application.launch(server_name="127.0.0.1", server_port=7860)

@@ -1,7 +1,7 @@
 import gradio as gr
 from ibm_watsonx_ai.metanames import GenTextParamsMetaNames as GenParams
 from langchain_ibm import WatsonxLLM
-from create_watsonx_llm import create_watsonx_llm
+from create_watsonx import create_watsonx_llm
 
 llm = create_watsonx_llm(model_id = "meta-llama/llama-4-maverick-17b-128e-instruct-fp8")
 
